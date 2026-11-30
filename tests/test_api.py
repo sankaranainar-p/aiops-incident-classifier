@@ -3,12 +3,11 @@ Integration tests for all 4 FastAPI endpoints.
 The ensemble classifier is mocked — no real Anthropic/ML calls.
 """
 import json
-import pytest
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from backend.models.schemas import (
-    Category, ClassificationOutput, EnsembleOutput, IncidentInput, Severity
+    Category, ClassificationOutput, EnsembleOutput, Severity
 )
 from backend.main import app
 
@@ -72,7 +71,7 @@ def test_classify_returns_ensemble_output():
 def test_classify_sev1_triggers_slack():
     """SEV-1 incident should trigger Slack notification."""
     mock_result = _ensemble_output(category=Category.DDOS_ATTACK, severity=Severity.SEV1)
-    with patch("backend.main.ensemble.classify", return_value=mock_result) as _mock_ens, \
+    with patch("backend.main.ensemble.classify", return_value=mock_result), \
          patch("backend.main.slack.notify", return_value=True) as mock_slack, \
          patch("backend.main.pagerduty.trigger", return_value=True):
         resp = client.post("/classify", json={"alert_text": "DDoS attack detected", "source": "Datadog"})

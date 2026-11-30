@@ -1,9 +1,15 @@
 .env
+.env.*
+!.env.example
 __pycache__/
 *.pyc
 *.pkl
 .venv/
 venv/
+.pytest_cache/
+.coverage
+htmlcov/
+*.egg-info/
 node_modules/
 dist/
 backend/data/incidents.json
