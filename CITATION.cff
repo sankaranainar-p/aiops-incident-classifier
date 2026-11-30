@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+title: "AIOps Incident Classifier"
+message: "If you use this software, please cite it using the metadata from this file."
+type: software
+authors:
+  - given-names: Sankaranainar
+    family-names: Parmasivan
+repository-code: "https://github.com/sankaranainar-p/aiops-incident-classifier"
+license: MIT
+version: "2.0.0"
+date-released: "2026-04-05"
+keywords:
+  - aiops
+  - incident-classification
+  - fastapi
+  - scikit-learn
+  - anthropic
+  - claude
+  - ensemble-learning

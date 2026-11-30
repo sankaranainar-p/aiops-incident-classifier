@@ -74,8 +74,28 @@ The dashboard runs on `http://localhost:5173` and proxies `/api` requests to `ht
 | `GET` | `/incidents/{incident_id}` | Fetch a single incident by ID |
 | `GET` | `/stats` | Aggregate incident counts by category, severity, and source |
 
-## Running Tests
+## Tests
+
+Unit tests (`tests/test_classifier.py`) and FastAPI integration tests (`tests/test_api.py`) mock the ML model and Anthropic Claude LLM calls, so the suite runs offline without `ANTHROPIC_API_KEY`:
 
 ```bash
-pytest
+pytest -v
+```
+
+## License
+
+This project is licensed under the MIT License — see [LICENSE](LICENSE) for details.
+
+## Citation
+
+If you use this software in your work, please cite it using [CITATION.cff](CITATION.cff):
+
+```bibtex
+@software{parmasivan2026aiops_incident_classifier,
+  author       = {Parmasivan, Sankaranainar},
+  title        = {AIOps Incident Classifier},
+  version      = {2.0.0},
+  year         = {2026},
+  url          = {https://github.com/sankaranainar-p/aiops-incident-classifier}
+}
 ```
