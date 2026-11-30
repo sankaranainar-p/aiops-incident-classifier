@@ -6,7 +6,7 @@ authors:
   - given-names: Sankaranainar
     family-names: Parmasivan
 repository-code: "https://github.com/sankaranainar-p/aiops-incident-classifier"
-license: MIT
+license: Apache-2.0
 version: "2.0.0"
 date-released: "2026-04-05"
 keywords:
