@@ -12,6 +12,26 @@ const ROW_BG = {
   'SEV-4': 'hover:bg-emerald-950/20',
 }
 
+function SortIcon({ col, sortKey, sortDir }) {
+  if (sortKey !== col) return <span className="text-slate-700 ml-1">↕</span>
+  return <span className="text-blue-400 ml-1">{sortDir === 'asc' ? '↑' : '↓'}</span>
+}
+
+function FilterSelect({ value, onChange, options, placeholder }) {
+  return (
+    <select
+      value={value}
+      onChange={e => onChange(e.target.value)}
+      className="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-300 focus:outline-none focus:border-blue-500 appearance-none"
+    >
+      <option value="">{placeholder}</option>
+      {options.map(o => (
+        <option key={o.value} value={o.value}>{o.label}</option>
+      ))}
+    </select>
+  )
+}
+
 export default function Incidents() {
   const [incidents, setIncidents] = useState([])
   const [loading, setLoading]     = useState(true)
@@ -65,24 +85,6 @@ export default function Incidents() {
     if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
     else { setSortKey(key); setSortDir('asc') }
   }
-
-  const SortIcon = ({ col }) => {
-    if (sortKey !== col) return <span className="text-slate-700 ml-1">↕</span>
-    return <span className="text-blue-400 ml-1">{sortDir === 'asc' ? '↑' : '↓'}</span>
-  }
-
-  const FilterSelect = ({ value, onChange, options, placeholder }) => (
-    <select
-      value={value}
-      onChange={e => onChange(e.target.value)}
-      className="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-300 focus:outline-none focus:border-blue-500 appearance-none"
-    >
-      <option value="">{placeholder}</option>
-      {options.map(o => (
-        <option key={o.value} value={o.value}>{o.label}</option>
-      ))}
-    </select>
-  )
 
   return (
     <div className="p-6 space-y-5">
@@ -162,7 +164,7 @@ export default function Incidents() {
                     className="px-4 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wide cursor-pointer hover:text-slate-300 whitespace-nowrap select-none"
                     onClick={() => toggleSort('severity')}
                   >
-                    Severity <SortIcon col="severity" />
+                    Severity <SortIcon col="severity" sortKey={sortKey} sortDir={sortDir} />
                   </th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wide">
                     Source
@@ -171,7 +173,7 @@ export default function Incidents() {
                     className="px-4 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wide cursor-pointer hover:text-slate-300 whitespace-nowrap select-none"
                     onClick={() => toggleSort('confidence')}
                   >
-                    Confidence <SortIcon col="confidence" />
+                    Confidence <SortIcon col="confidence" sortKey={sortKey} sortDir={sortDir} />
                   </th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wide">
                     LLM Status

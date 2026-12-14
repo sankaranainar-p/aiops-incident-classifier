@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState } from 'react'
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend,
@@ -50,24 +50,29 @@ export default function Dashboard() {
   const [loading, setLoading]   = useState(true)
   const [offline, setOffline]   = useState(false)
 
-  const load = useCallback(async () => {
-    try {
-      const [s, i] = await Promise.all([getStats(), getIncidents(10)])
-      setStats(s.data)
-      setIncidents(i.data)
-      setOffline(false)
-    } catch {
-      setOffline(true)
-    } finally {
-      setLoading(false)
+  useEffect(() => {
+    let active = true
+    const fetchAll = async () => {
+      try {
+        const [s, i] = await Promise.all([getStats(), getIncidents(10)])
+        if (!active) return
+        setStats(s.data)
+        setIncidents(i.data)
+        setOffline(false)
+      } catch {
+        if (!active) return
+        setOffline(true)
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+    fetchAll()
+    const id = setInterval(fetchAll, 30_000)
+    return () => {
+      active = false
+      clearInterval(id)
     }
   }, [])
-
-  useEffect(() => {
-    load()
-    const id = setInterval(load, 30_000)
-    return () => clearInterval(id)
-  }, [load])
 
   const categoriesActive = stats
     ? Object.values(stats.by_category).filter(v => v > 0).length

@@ -1,7 +1,7 @@
 # AIOps Incident Classifier
 
 [![CI](https://github.com/sankaranainar-p/aiops-incident-classifier/actions/workflows/ci.yml/badge.svg)](https://github.com/sankaranainar-p/aiops-incident-classifier/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 
 An ML + LLM ensemble incident classification and routing platform for fintech/payments infrastructure, built with **FastAPI**, **scikit-learn**, **skops**, **Anthropic Claude**, **SQLite**, and a **React + Vite + Tailwind CSS** dashboard.
@@ -148,7 +148,7 @@ make audit      # pip-audit + npm audit
 
 ## License
 
-This project is licensed under the MIT License — see [LICENSE](LICENSE) for details.
+This project is licensed under the Apache License 2.0 — see [LICENSE](LICENSE) for details.
 
 ## Citation
 

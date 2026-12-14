@@ -20,12 +20,14 @@ eval:
 
 lint:
 	$(RUFF) check backend tests
+	cd frontend && npm run lint
 
 typecheck:
 	$(MYPY) backend
 
 test:
 	ANTHROPIC_API_KEY="" $(PYTEST) --cov=backend --cov-fail-under=85
+	cd frontend && npm test
 
 audit:
 	.venv/bin/pip-audit --skip-editable
