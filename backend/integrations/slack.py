@@ -3,8 +3,11 @@ Slack notification integration — SEV-1 incidents only.
 Posts a rich block message to the configured channel.
 """
 import os
+from typing import Any
+
 from slack_sdk import WebClient
 from slack_sdk.errors import SlackApiError
+
 from backend.models.schemas import EnsembleOutput, Severity
 
 SEVERITY_EMOJI = {
@@ -35,7 +38,7 @@ def notify(alert_text: str, result: EnsembleOutput) -> bool:
     # Truncate alert_text for display
     display_title = alert_text[:120] + "..." if len(alert_text) > 120 else alert_text
 
-    blocks = [
+    blocks: list[dict[str, Any]] = [
         {
             "type": "header",
             "text": {

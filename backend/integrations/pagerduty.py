@@ -3,7 +3,9 @@ PagerDuty Events API v2 integration.
 Triggers alerts for SEV-1 and SEV-2 incidents.
 """
 import os
+
 import httpx
+
 from backend.models.schemas import EnsembleOutput, Severity
 
 PD_EVENTS_URL = "https://events.pagerduty.com/v2/enqueue"

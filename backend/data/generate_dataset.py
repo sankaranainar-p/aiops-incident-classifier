@@ -176,39 +176,65 @@ FILLERS = {
 }
 
 
-def fill(template: str) -> str:
+CATEGORY_SEVERITIES: dict[str, list[str]] = {
+    "ddos_attack": ["SEV-1"],
+    "security": ["SEV-1", "SEV-2"],
+    "availability": ["SEV-1", "SEV-2"],
+    "database": ["SEV-1", "SEV-2"],
+    "availability_drop": ["SEV-1", "SEV-2"],
+    "http_500_spike": ["SEV-1", "SEV-2"],
+    "infrastructure": ["SEV-2", "SEV-3"],
+    "application": ["SEV-2", "SEV-3"],
+    "network": ["SEV-2", "SEV-3"],
+    "data_pipeline": ["SEV-3", "SEV-4"],
+    "performance_degradation": ["SEV-2", "SEV-3", "SEV-4"],
+}
+
+
+def fill(template: str, rng: random.Random) -> str:
     for key, choices in FILLERS.items():
         placeholder = "{" + key + "}"
         if placeholder in template:
-            template = template.replace(placeholder, random.choice(choices))
+            template = template.replace(placeholder, rng.choice(choices))
     return template
 
 
-def generate(n_per_category: int = 46) -> list[dict]:
-    """Generate ~500 incidents (46 per category × 11 = 506)."""
+def generate(n_per_category: int = 46, seed: int = 42) -> list[dict]:
+    """Generate ~500 deterministic synthetic incidents (46 per category x 11 = 506)."""
+    rng = random.Random(seed)
     sources = ["Datadog", "PagerDuty", "Prometheus", "Grafana", "CloudWatch", "Splunk", "Dynatrace"]
     records = []
     for category, templates in TEMPLATES.items():
+        severities = CATEGORY_SEVERITIES.get(category, ["SEV-2", "SEV-3"])
         for _ in range(n_per_category):
-            title_tmpl, desc_tmpl = random.choice(templates)
-            title = fill(title_tmpl)
-            description = fill(desc_tmpl)
-            records.append({
-                "id": str(uuid.uuid4()),
-                "title": title,
-                "description": description,
-                "alert_text": f"{title} {description}",
-                "category": category,
-                "severity": random.choice(["SEV-1", "SEV-2", "SEV-3", "SEV-4"]),
-                "source": random.choice(sources),
-            })
-    random.shuffle(records)
+            title_tmpl, desc_tmpl = rng.choice(templates)
+            title = fill(title_tmpl, rng)
+            description = fill(desc_tmpl, rng)
+            records.append(
+                {
+                    "id": str(uuid.UUID(int=rng.getrandbits(128), version=4)),
+                    "title": title,
+                    "description": description,
+                    "alert_text": f"{title} {description}",
+                    "category": category,
+                    "severity": rng.choice(severities),
+                    "source": rng.choice(sources),
+                }
+            )
+    rng.shuffle(records)
     return records
 
 
 if __name__ == "__main__":
-    dataset = generate()
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Generate synthetic AIOps incident dataset")
+    parser.add_argument("--n-per-category", type=int, default=46)
+    parser.add_argument("--seed", type=int, default=42)
+    args = parser.parse_args()
+
+    dataset = generate(n_per_category=args.n_per_category, seed=args.seed)
     out_path = Path(__file__).parent / "incidents.json"
-    with open(out_path, "w") as f:
+    with open(out_path, "w", encoding="utf-8") as f:
         json.dump(dataset, f, indent=2)
-    print(f"Generated {len(dataset)} incidents → {out_path}")
+    print(f"Generated {len(dataset)} incidents (seed={args.seed}) -> {out_path}")

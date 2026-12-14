@@ -13,13 +13,16 @@ Post-processing severity overrides (run after both classifiers, both modes):
 Sets ClassificationOutput.severity_override=True when triggered.
 """
 import re
-from typing import Optional
 
-from backend.models.schemas import (
-    Category, ClassificationOutput, EnsembleOutput, IncidentInput, Severity
-)
 from backend.classifier import llm_classifier, ml_classifier
 from backend.classifier.llm_classifier import LLMUnavailableError
+from backend.models.schemas import (
+    Category,
+    ClassificationOutput,
+    EnsembleOutput,
+    IncidentInput,
+    Severity,
+)
 
 ML_WEIGHT = 0.4
 LLM_WEIGHT = 0.6
@@ -37,7 +40,7 @@ HTTP_500_ERROR_RATE_THRESHOLD = 5.0  # error rate above this  → SEV-1
 # Public entry point
 # ---------------------------------------------------------------------------
 
-def classify(incident: IncidentInput, incident_id: Optional[str] = None) -> EnsembleOutput:
+def classify(incident: IncidentInput, incident_id: str | None = None) -> EnsembleOutput:
     ml_result = ml_classifier.classify(incident)
 
     try:
@@ -105,7 +108,7 @@ def classify(incident: IncidentInput, incident_id: Optional[str] = None) -> Ense
 def _ml_only_result(
     ml_result: ClassificationOutput,
     incident: IncidentInput,
-    incident_id: Optional[str],
+    incident_id: str | None,
 ) -> EnsembleOutput:
     """Build an EnsembleOutput using only the ML classifier when LLM is unavailable."""
     final_category = ml_result.category

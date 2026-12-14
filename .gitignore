@@ -4,9 +4,15 @@
 __pycache__/
 *.pyc
 *.pkl
+*.skops
+*.db
+*.sqlite
+*.sqlite3
 .venv/
 venv/
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
 .coverage
 htmlcov/
 *.egg-info/

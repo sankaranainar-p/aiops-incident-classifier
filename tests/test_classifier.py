@@ -2,10 +2,12 @@
 Tests for ensemble classifier covering all 11 incident categories.
 All external calls (ML model, Anthropic API) are mocked.
 """
-import pytest
 from unittest.mock import patch
-from backend.models.schemas import Category, ClassificationOutput, IncidentInput, Severity
+
+import pytest
+
 from backend.classifier import ensemble
+from backend.models.schemas import Category, ClassificationOutput, IncidentInput, Severity
 
 
 def _output(category: Category, severity: Severity, confidence: float) -> ClassificationOutput:
@@ -21,13 +23,19 @@ def _output(category: Category, severity: Severity, confidence: float) -> Classi
     )
 
 
-def _incident(text: str = "test alert") -> IncidentInput:
+def _incident(text: str = "test alert message") -> IncidentInput:
     return IncidentInput(alert_text=text)
 
 
-def _classify(ml_out: ClassificationOutput, llm_out: ClassificationOutput, text: str = "t") -> ensemble.EnsembleOutput:
-    with patch("backend.classifier.ensemble.ml_classifier.classify", return_value=ml_out), \
-         patch("backend.classifier.ensemble.llm_classifier.classify", return_value=llm_out):
+def _classify(
+    ml_out: ClassificationOutput,
+    llm_out: ClassificationOutput,
+    text: str = "test alert message",
+) -> ensemble.EnsembleOutput:
+    with (
+        patch("backend.classifier.ensemble.ml_classifier.classify", return_value=ml_out),
+        patch("backend.classifier.ensemble.llm_classifier.classify", return_value=llm_out),
+    ):
         return ensemble.classify(_incident(text))
 
 
@@ -139,3 +147,61 @@ def test_final_confidence_always_in_range():
         llm = _output(Category.INFRASTRUCTURE, Severity.SEV2, llm_conf)
         result = _classify(ml, llm)
         assert 0.0 <= result.final_decision.confidence <= 1.0
+
+
+# --- Fallback & post-processing severity overrides ---
+
+
+def test_ml_only_fallback_when_llm_unavailable():
+    """When LLMUnavailableError is raised, ensemble falls back to ML-only mode."""
+    from backend.classifier.llm_classifier import LLMUnavailableError
+
+    ml = _output(Category.DATABASE, Severity.SEV2, 0.82)
+    with (
+        patch("backend.classifier.ensemble.ml_classifier.classify", return_value=ml),
+        patch(
+            "backend.classifier.ensemble.llm_classifier.classify",
+            side_effect=LLMUnavailableError("no key"),
+        ),
+    ):
+        result = ensemble.classify(_incident("Postgres primary failover"), incident_id="fb-1")
+
+    assert result.llm_status == "unavailable"
+    assert result.llm_result is None
+    assert result.agreement is False
+    assert result.final_decision.category == Category.DATABASE
+    assert result.incident_id == "fb-1"
+
+
+def test_availability_drop_below_threshold_overrides_to_sev1():
+    ml = _output(Category.AVAILABILITY_DROP, Severity.SEV2, 0.8)
+    llm = _output(Category.AVAILABILITY_DROP, Severity.SEV2, 0.85)
+    result = _classify(ml, llm, text="Service availability dropped to 96.4% across EU region")
+    assert result.final_decision.severity == Severity.SEV1
+    assert result.final_decision.escalation_required is True
+    assert result.final_decision.severity_override is True
+
+
+def test_availability_drop_above_threshold_does_not_override():
+    ml = _output(Category.AVAILABILITY_DROP, Severity.SEV2, 0.8)
+    llm = _output(Category.AVAILABILITY_DROP, Severity.SEV2, 0.85)
+    result = _classify(ml, llm, text="Service availability at 99.95% within SLA")
+    assert result.final_decision.severity == Severity.SEV2
+    assert result.final_decision.severity_override is False
+
+
+def test_http_500_above_5pct_overrides_to_sev1():
+    ml = _output(Category.HTTP_500_SPIKE, Severity.SEV2, 0.75)
+    llm = _output(Category.HTTP_500_SPIKE, Severity.SEV2, 0.78)
+    result = _classify(ml, llm, text="HTTP 500 error rate spiked to 12.5% on checkout")
+    assert result.final_decision.severity == Severity.SEV1
+    assert result.final_decision.escalation_required is True
+    assert result.final_decision.severity_override is True
+
+
+def test_http_500_below_5pct_does_not_override():
+    ml = _output(Category.HTTP_500_SPIKE, Severity.SEV2, 0.75)
+    llm = _output(Category.HTTP_500_SPIKE, Severity.SEV2, 0.78)
+    result = _classify(ml, llm, text="HTTP 500 error rate at 2.1% on checkout")
+    assert result.final_decision.severity == Severity.SEV2
+    assert result.final_decision.severity_override is False

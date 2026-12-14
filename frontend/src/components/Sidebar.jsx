@@ -1,6 +1,6 @@
 import { NavLink } from 'react-router-dom'
 import { useEffect, useState } from 'react'
-import { getHealth } from '../api'
+import { getHealth, getApiBaseUrl } from '../api'
 
 const NAV = [
   {
@@ -97,7 +97,9 @@ export default function Sidebar() {
             {healthy === null ? 'Checking…' : healthy ? 'Backend Online' : 'Backend Offline'}
           </span>
         </div>
-        <p className="text-xs text-slate-600 mt-1">localhost:8000</p>
+        <p className="text-xs text-slate-600 mt-1 truncate" title={getApiBaseUrl()}>
+          API: {getApiBaseUrl()}
+        </p>
       </div>
     </aside>
   )

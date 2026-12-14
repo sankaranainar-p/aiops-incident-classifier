@@ -7,7 +7,7 @@ authors:
     family-names: Parmasivan
 repository-code: "https://github.com/sankaranainar-p/aiops-incident-classifier"
 license: Apache-2.0
-version: "2.0.0"
+version: "2.1.0"
 date-released: "2026-04-05"
 keywords:
   - aiops
