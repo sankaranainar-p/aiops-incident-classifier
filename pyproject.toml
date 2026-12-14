@@ -47,7 +47,6 @@ ignore = ["E501", "S101", "S311"]
 "tests/**/*.py" = ["S101", "S105", "S106"]
 
 [tool.mypy]
-python_version = "3.11"
 warn_return_any = true
 warn_unused_configs = true
 ignore_missing_imports = true

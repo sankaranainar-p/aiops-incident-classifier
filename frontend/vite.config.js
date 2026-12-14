@@ -8,6 +8,18 @@ export default defineConfig({
     globals: true,
     setupFiles: './src/test/setup.js',
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'recharts', test: /node_modules\/(recharts|d3-|victory-vendor)/ },
+            { name: 'react-vendor', test: /node_modules\/(react|react-dom|react-router)/ },
+          ],
+        },
+      },
+    },
+  },
   server: {
     proxy: {
       '/api': {
