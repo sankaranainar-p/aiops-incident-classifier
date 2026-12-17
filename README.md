@@ -4,7 +4,9 @@
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 
-An ML + LLM ensemble incident classification and routing platform for fintech/payments infrastructure, built with **FastAPI**, **scikit-learn**, **skops**, **Anthropic Claude**, **SQLite**, and a **React + Vite + Tailwind CSS** dashboard.
+An ML + LLM ensemble incident classification and routing platform for fintech/payments infrastructure, built with **FastAPI**, **scikit-learn**, **skops**, pluggable **LLM providers** (`anthropic`, `gemini`, `ollama`, `deepinfra`), **SQLite**, and a **React + Vite + Tailwind CSS** dashboard.
+
+> **Scope:** `aiops-incident-classifier` focuses strictly on **alert-text classification, calibrated abstention, severity override rules, and on-call routing/alerting** (Slack & PagerDuty); payment-domain reliability telemetry, SLO burn-rate orchestration, and transaction-level fault remediation live in `ai-payment-reliability-engine`.
 
 ## Architecture
 
@@ -25,7 +27,8 @@ flowchart LR
 
 ## Features
 
-- **Hybrid Ensemble Classifier** (`backend/classifier/ensemble.py`): Combines a local TF-IDF + calibrated `LinearSVC` model (40% weight, persisted safely via `skops` without `pickle`) with Claude structured `tool_use` classification (60% weight), with automatic fallback to ML-only mode if the LLM is unavailable.
+- **Pluggable Multi-Provider LLM + Hybrid Ensemble** (`backend/classifier/providers.py`, `backend/classifier/ensemble.py`): Combines a local TF-IDF + calibrated `LinearSVC` model (persisted safely via `skops` without `pickle`) with structured tool-calling across **Anthropic**, **Google Gemini**, **local Ollama** (auto-discovers available local models via `/api/tags`), and **DeepInfra** (configured via `LLM_PROVIDER`, plus `fake` for offline tests), with automatic ML-only fallback.
+- **Validation-Learned Weights & Calibrated Abstention** (`backend/classifier/calibration.py`): Learns `(ml_weight, llm_weight)` on a held-out validation split instead of fixed 40/60 weights and emits an `abstain` label (`Human Triage Queue`) below a calibrated confidence threshold.
 - **Deterministic Safety Rules & Severity Overrides**:
   - `ddos_attack` is always escalated to `SEV-1`.
   - `availability_drop` with availability `< 99.9%` and `http_500_spike` with error rate `> 5.0%` are upgraded to `SEV-1` with `severity_override=True`.
@@ -116,24 +119,32 @@ The dashboard runs on `http://localhost:5173` and proxies `/api` requests to `ht
 | `GET` | `/incidents/{incident_id}` | Fetch a single incident by ID |
 | `GET` | `/stats` | Aggregate incident counts by category, severity, and source |
 
-## Evaluation Benchmarks
+## Evaluation
 
-Run the reproducible ML evaluation harness:
+Run the dual-benchmark evaluation harness (`backend/eval/public_eval.py`), which trains the ML model on a 60% synthetic split, learns ensemble weights and the calibrated abstain threshold on a 20% validation split, and reports **Accuracy**, **Macro-F1**, and **10-bin ECE** separately for the held-out synthetic set and a 288-incident public Statuspage set (see [docs/evaluation.md](docs/evaluation.md) for data sources, mapping rules, and limitations):
 
 ```bash
-python -m backend.classifier.evaluate
+python -m backend.eval.public_eval               # evaluate committed public snapshot
+python -m backend.eval.public_eval --refresh     # fetch fresh public Statuspage feeds
 ```
 
-Baseline metrics on the deterministic synthetic template benchmark (`n=506`, 11 classes, `seed=42`):
+Learned validation parameters (`seed=42`, offline `FakeLLMProvider` reference): **`ml_weight = 0.55`**, **`llm_weight = 0.45`**, **`abstain_threshold = 0.35`**.
 
-| Metric | Result |
-| :--- | :--- |
-| Holdout Accuracy (80/20 stratified) | 1.0000 |
-| Holdout Macro-F1 | 1.0000 |
-| 5-Fold Stratified CV Macro-F1 | 1.0000 (±0.0000) |
-| Single-Alert Inference Latency (p50 / p95) | ~1.78 ms / ~1.89 ms |
+### Synthetic Holdout Set (`n = 102`, 11 classes)
 
-> Note: These scores measure performance on the synthetic template dataset; real-world production alerts should be evaluated against labeled historical incident logs.
+| Model | Accuracy | Macro-F1 | ECE (10-bin) | Abstain Rate | Selective Accuracy |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| ML-only (`TF-IDF + Calibrated LinearSVC`) | 1.0000 | 1.0000 | 0.1946 | — | — |
+| Learned-Weight Ensemble (`0.55 ML / 0.45 LLM`) | 1.0000 | 1.0000 | 0.1956 | 0.0000 | 1.0000 |
+
+### Public Statuspage Incident Set (`n = 288`, 7 live Statuspage feeds)
+
+| Model | Accuracy | Macro-F1 | ECE (10-bin) | Abstain Rate | Selective Accuracy |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| ML-only (`TF-IDF + Calibrated LinearSVC`) | 0.1458 | 0.1378 | 0.0501 | — | — |
+| Learned-Weight Ensemble (`0.55 ML / 0.45 LLM`) | 0.5139 | 0.4666 | 0.0929 | 0.0243 | 0.5196 |
+
+> The gap between synthetic (`1.0000`) and public (`0.1458` ML-only → `0.5139` offline ensemble) highlights domain shift between synthetic fintech templates and real cloud Statuspage text, and why both sets are reported separately. For single-alert ML latency (`~1.78 ms` p50 / `~1.89 ms` p95), run `python -m backend.classifier.evaluate`.
 
 ## Tests & Quality Checks
 

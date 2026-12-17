@@ -1,27 +1,34 @@
 """
-LLM-based incident classifier using Claude with tool_use for structured output.
-Tool_use forces Claude to return a typed JSON schema — more reliable than parsing
-free-form text or streaming JSON.
+LLM-based incident classifier using structured tool-calling across pluggable providers
+(anthropic, gemini, ollama, deepinfra, and fake for tests).
 """
 from __future__ import annotations
 
 import logging
-import os
-from functools import lru_cache
 from typing import Any
 
-import anthropic
-from anthropic.types import MessageParam, ToolChoiceToolParam, ToolParam
-
 from backend.classifier.maps import ROUTING_MAP, RUNBOOK_MAP
-from backend.models.schemas import Category, ClassificationOutput, IncidentInput, Severity
+from backend.classifier.providers import (
+    LLMProvider,
+    LLMUnavailableError,
+    get_provider,
+)
+from backend.models.schemas import (
+    INCIDENT_CATEGORIES,
+    Category,
+    ClassificationOutput,
+    IncidentInput,
+    Severity,
+)
 
 logger = logging.getLogger(__name__)
 
-
-class LLMUnavailableError(Exception):
-    """Raised when the LLM cannot be reached due to auth, permission, or billing issues."""
-
+__all__ = [
+    "CLASSIFY_TOOL",
+    "LLMUnavailableError",
+    "SYSTEM_PROMPT",
+    "classify",
+]
 
 SYSTEM_PROMPT = """\
 You are an expert AIOps incident classification engine for a fintech/payments infrastructure.
@@ -37,7 +44,7 @@ Auto-remediation: true only for availability_drop, http_500_spike, or performanc
 Escalation required: true for SEV-1 or SEV-2, or any security/ddos_attack/availability incident
 """
 
-CLASSIFY_TOOL: ToolParam = {
+CLASSIFY_TOOL: dict[str, Any] = {
     "name": "classify_incident",
     "description": "Classify a fintech infrastructure incident with severity, category, and routing",
     "input_schema": {
@@ -45,7 +52,7 @@ CLASSIFY_TOOL: ToolParam = {
         "properties": {
             "category": {
                 "type": "string",
-                "enum": [c.value for c in Category],
+                "enum": [c.value for c in INCIDENT_CATEGORIES],
                 "description": "Incident category",
             },
             "severity": {
@@ -86,23 +93,20 @@ CLASSIFY_TOOL: ToolParam = {
 }
 
 
-@lru_cache(maxsize=4)
-def _get_client(api_key: str) -> anthropic.Anthropic:
-    return anthropic.Anthropic(api_key=api_key)
-
-
-def classify(incident: IncidentInput) -> ClassificationOutput:
-    """Classify an incident using Claude tool_use for structured output.
+def classify(
+    incident: IncidentInput,
+    provider: LLMProvider | str | None = None,
+) -> ClassificationOutput:
+    """Classify an incident using the configured LLM provider and shared tool schema.
 
     Raises:
-        LLMUnavailableError: when auth/permission/billing prevents the API call.
+        LLMUnavailableError: when the provider cannot be reached or lacks credentials.
     """
-    api_key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
-    if not api_key:
-        raise LLMUnavailableError("ANTHROPIC_API_KEY is not configured")
-
-    model = os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-4-6")
-    client = _get_client(api_key)
+    active_provider = (
+        provider
+        if provider is not None and not isinstance(provider, str)
+        else get_provider(provider)
+    )
 
     user_message = f"Alert: {incident.alert_text}"
     if incident.source:
@@ -110,41 +114,19 @@ def classify(incident: IncidentInput) -> ClassificationOutput:
     if incident.timestamp:
         user_message += f"\nTimestamp: {incident.timestamp}"
 
-    tool_choice: ToolChoiceToolParam = {"type": "tool", "name": "classify_incident"}
-    messages: list[MessageParam] = [{"role": "user", "content": user_message}]
-
-    try:
-        response = client.messages.create(
-            model=model,
-            max_tokens=1024,
-            system=SYSTEM_PROMPT,
-            tools=[CLASSIFY_TOOL],
-            tool_choice=tool_choice,
-            messages=messages,
-        )
-    except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as exc:
-        logger.warning("Anthropic auth/permission error; falling back to ML: %s", exc)
-        raise LLMUnavailableError(str(exc)) from exc
-    except Exception as exc:
-        if "credit" in str(exc).lower():
-            logger.warning("Anthropic billing/credit error; falling back to ML: %s", exc)
-            raise LLMUnavailableError(str(exc)) from exc
-        raise
-
-    tool_input: dict[str, Any] | None = None
-    for block in response.content:
-        if getattr(block, "type", None) == "tool_use" and getattr(block, "name", None) == "classify_incident":
-            raw_input = getattr(block, "input", None)
-            if isinstance(raw_input, dict):
-                tool_input = raw_input
-            break
+    tool_input = active_provider.invoke_tool(SYSTEM_PROMPT, user_message, CLASSIFY_TOOL)
 
     if tool_input is None:
-        logger.warning("LLM response missing classify_incident tool_use block; using fallback")
+        logger.warning(
+            "Provider %s response missing classify_incident tool call; using fallback",
+            active_provider.name,
+        )
         return _fallback()
 
     try:
         category = Category(tool_input["category"])
+        if category == Category.ABSTAIN:
+            return _fallback()
         severity = Severity(tool_input["severity"])
         confidence = float(tool_input.get("confidence", 0.8))
         confidence = min(max(confidence, 0.0), 1.0)
@@ -153,7 +135,7 @@ def classify(incident: IncidentInput) -> ClassificationOutput:
         escalation_required = bool(tool_input.get("escalation_required", False))
         reasoning = tool_input.get("reasoning")
     except (KeyError, ValueError, TypeError):
-        logger.warning("Invalid tool_use payload from LLM; using fallback")
+        logger.warning("Invalid tool_use payload from provider %s; using fallback", active_provider.name)
         return _fallback()
 
     if category == Category.DDOS_ATTACK:

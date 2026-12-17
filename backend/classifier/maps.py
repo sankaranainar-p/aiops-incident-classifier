@@ -13,6 +13,7 @@ ROUTING_MAP: dict[Category, str] = {
     Category.DDOS_ATTACK:             "Security Response",
     Category.AVAILABILITY_DROP:       "SRE On-Call",
     Category.HTTP_500_SPIKE:          "App Engineering On-Call",
+    Category.ABSTAIN:                 "Human Triage Queue",
 }
 
 RUNBOOK_MAP: dict[Category, list[str]] = {
@@ -27,4 +28,5 @@ RUNBOOK_MAP: dict[Category, list[str]] = {
     Category.DDOS_ATTACK:             ["Enable rate limiting via CDN WAF", "Block offending IP ranges", "Engage CDN WAF rules", "Contact upstream ISP for null-routing"],
     Category.AVAILABILITY_DROP:       ["Check load balancer targets", "Review error rates", "Drain unhealthy pods", "Trigger auto-scaling"],
     Category.HTTP_500_SPIKE:          ["Check app logs for stack traces", "Review recent config changes", "Roll back if needed", "Check upstream dependencies"],
+    Category.ABSTAIN:                 ["Manually review raw alert text and telemetry", "Assign incident category and severity", "Escalate to on-call if customer impact is confirmed"],
 }

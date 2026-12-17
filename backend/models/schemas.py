@@ -22,6 +22,12 @@ class Category(StrEnum):
     DDOS_ATTACK = "ddos_attack"
     AVAILABILITY_DROP = "availability_drop"
     HTTP_500_SPIKE = "http_500_spike"
+    ABSTAIN = "abstain"
+
+
+INCIDENT_CATEGORIES: tuple[Category, ...] = tuple(
+    c for c in Category if c != Category.ABSTAIN
+)
 
 
 class IncidentInput(BaseModel):
@@ -32,12 +38,12 @@ class IncidentInput(BaseModel):
         description="Full alert text (title + description combined or raw alert body)",
     )
     source: str | None = Field(
-        None,
+        default=None,
         max_length=128,
         description="Alert source system (e.g. Datadog, PagerDuty, Splunk)",
     )
     timestamp: str | None = Field(
-        None,
+        default=None,
         max_length=64,
         description="ISO-8601 timestamp of the alert",
     )
@@ -54,6 +60,10 @@ class ClassificationOutput(BaseModel):
     escalation_required: bool = Field(..., description="Whether escalation is required")
     severity_override: bool = Field(
         default=False, description="True when post-processing rules upgraded the severity"
+    )
+    abstained: bool = Field(
+        default=False,
+        description="True when calibrated confidence fell below the abstain threshold",
     )
     reasoning: str | None = None
 

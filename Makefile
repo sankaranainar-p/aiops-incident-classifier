@@ -26,7 +26,7 @@ typecheck:
 	$(MYPY) backend
 
 test:
-	ANTHROPIC_API_KEY="" $(PYTEST) --cov=backend --cov-fail-under=85
+	ANTHROPIC_API_KEY="" LLM_PROVIDER="fake" $(PYTEST) --cov=backend --cov-fail-under=90
 	cd frontend && npm test
 
 audit:

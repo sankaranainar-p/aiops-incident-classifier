@@ -41,7 +41,8 @@ jobs:
       - name: Run pytest with coverage gate (LLM mocked)
         env:
           ANTHROPIC_API_KEY: ""
-        run: pytest --cov=backend --cov-fail-under=85
+          LLM_PROVIDER: "fake"
+        run: pytest --cov=backend --cov-fail-under=90
 
       - name: Audit Python dependencies
         if: matrix.python-version == '3.11'

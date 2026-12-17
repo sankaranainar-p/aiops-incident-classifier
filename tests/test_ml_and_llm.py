@@ -69,12 +69,14 @@ def test_evaluate_harness_returns_metrics():
 
 
 def test_llm_classifier_missing_api_key_raises_unavailable(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "anthropic")
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     with pytest.raises(llm_classifier.LLMUnavailableError):
         llm_classifier.classify(IncidentInput(alert_text="Database connection pool exhausted"))
 
 
 def test_llm_classifier_parses_tool_use_response(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "anthropic")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key-123")
     tool_block = SimpleNamespace(
         type="tool_use",
@@ -92,7 +94,7 @@ def test_llm_classifier_parses_tool_use_response(monkeypatch):
     mock_client = MagicMock()
     mock_client.messages.create.return_value = SimpleNamespace(content=[tool_block])
 
-    with patch("backend.classifier.llm_classifier._get_client", return_value=mock_client):
+    with patch("backend.classifier.providers._get_anthropic_client", return_value=mock_client):
         result = llm_classifier.classify(
             IncidentInput(
                 alert_text="Volumetric traffic surge on payment gateway",
@@ -108,25 +110,27 @@ def test_llm_classifier_parses_tool_use_response(monkeypatch):
 
 
 def test_llm_classifier_credit_error_raises_unavailable(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "anthropic")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key-123")
     mock_client = MagicMock()
     mock_client.messages.create.side_effect = RuntimeError("Insufficient credit balance")
 
     with (
-        patch("backend.classifier.llm_classifier._get_client", return_value=mock_client),
+        patch("backend.classifier.providers._get_anthropic_client", return_value=mock_client),
         pytest.raises(llm_classifier.LLMUnavailableError),
     ):
         llm_classifier.classify(IncidentInput(alert_text="Checkout service returning 500s"))
 
 
 def test_llm_classifier_missing_tool_block_returns_fallback(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "anthropic")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key-123")
     mock_client = MagicMock()
     mock_client.messages.create.return_value = SimpleNamespace(
         content=[SimpleNamespace(type="text", text="Not a tool call")]
     )
 
-    with patch("backend.classifier.llm_classifier._get_client", return_value=mock_client):
+    with patch("backend.classifier.providers._get_anthropic_client", return_value=mock_client):
         result = llm_classifier.classify(IncidentInput(alert_text="Unknown alert text sample"))
 
     assert result.category == Category.APPLICATION
@@ -135,6 +139,7 @@ def test_llm_classifier_missing_tool_block_returns_fallback(monkeypatch):
 
 
 def test_llm_classifier_invalid_category_returns_fallback(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "anthropic")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key-123")
     bad_block = SimpleNamespace(
         type="tool_use",
@@ -144,7 +149,7 @@ def test_llm_classifier_invalid_category_returns_fallback(monkeypatch):
     mock_client = MagicMock()
     mock_client.messages.create.return_value = SimpleNamespace(content=[bad_block])
 
-    with patch("backend.classifier.llm_classifier._get_client", return_value=mock_client):
+    with patch("backend.classifier.providers._get_anthropic_client", return_value=mock_client):
         result = llm_classifier.classify(IncidentInput(alert_text="Malformed LLM category test"))
 
     assert result.category == Category.APPLICATION
