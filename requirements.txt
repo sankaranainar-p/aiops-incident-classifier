@@ -1,6 +1,6 @@
 fastapi>=0.115.0,<1.0.0
 uvicorn[standard]>=0.32.0,<1.0.0
-anthropic>=0.45.0,<1.0.0
+anthropic>=2.21.0,<3.0.0
 scikit-learn>=1.5.2,<2.0.0
 skops>=0.10.0,<1.0.0
 numpy>=1.26.4,<3.0.0
